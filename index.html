@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bulk Barcode Generator</title>
+<style>
+:root{
+  --bg:#f1f3f6; --panel:#fff; --line:#dfe3ea; --text:#1d2433; --muted:#6b7487;
+  --accent:#1f4fd8; --accent-d:#173ca8; --soft:#eef2ff; --danger:#c62828; --ok:#1b7a3a;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:14px/1.4 -apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--text)}
+header{display:flex;align-items:center;gap:12px;padding:10px 18px;background:#0f1729;color:#fff}
+header h1{font-size:16px;margin:0;font-weight:600;letter-spacing:.2px}
+header .tag{font-size:11px;background:#26335a;border-radius:20px;padding:3px 10px;color:#c9d4ff}
+header .sp{flex:1}
+.app{display:grid;grid-template-columns:400px 1fr;gap:14px;padding:14px;height:calc(100% - 50px)}
+.side{overflow:auto;display:flex;flex-direction:column;gap:12px;padding-right:2px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px}
+.card h2{margin:0 0 10px;font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted)}
+.tabs{display:flex;background:#eceff5;border-radius:8px;padding:3px;margin-bottom:12px}
+.tabs button{flex:1;border:0;background:transparent;padding:7px;border-radius:6px;cursor:pointer;font-weight:600;color:var(--muted);font-size:13px}
+.tabs button.on{background:#fff;color:var(--accent);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+label{display:block;font-size:12px;color:var(--muted);margin-bottom:3px;font-weight:600}
+input[type=text],input[type=number],textarea,select{
+  width:100%;padding:8px 10px;border:1px solid #cdd3de;border-radius:7px;font:inherit;color:var(--text);background:#fff}
+input:focus,textarea:focus,select:focus{outline:2px solid #bcd0ff;border-color:var(--accent)}
+textarea{min-height:190px;resize:vertical;font-family:ui-monospace,Consolas,monospace;font-size:13px;line-height:1.5}
+.hint{font-size:11.5px;color:var(--muted);margin-top:6px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.stat{background:var(--soft);border-radius:8px;padding:9px 10px;text-align:center}
+.stat b{display:block;font-size:19px;color:var(--accent-d)}
+.stat span{font-size:11px;color:var(--muted)}
+button.btn{border:0;border-radius:8px;padding:10px 14px;font:inherit;font-weight:600;cursor:pointer;background:var(--accent);color:#fff}
+button.btn:hover{background:var(--accent-d)}
+button.btn.sec{background:#fff;color:var(--accent);border:1px solid #c5d1f7}
+button.btn.sec:hover{background:var(--soft)}
+button.btn:disabled{opacity:.55;cursor:wait}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row .btn{flex:1}
+details.adv summary{cursor:pointer;font-weight:700;font-size:13px;color:var(--accent-d);list-style:none;display:flex;align-items:center;gap:6px}
+details.adv summary::before{content:"▸";transition:.15s}
+details.adv[open] summary::before{transform:rotate(90deg)}
+.sub{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;margin:14px 0 8px;border-top:1px dashed var(--line);padding-top:10px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.chk{display:flex;align-items:center;gap:7px;font-size:13px;margin:6px 0;color:var(--text);font-weight:500}
+.chk input{width:auto}
+.main{display:flex;flex-direction:column;min-width:0;min-height:0}
+.toolbar{display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--panel);border:1px solid var(--line);border-radius:10px 10px 0 0;flex-wrap:wrap}
+.toolbar .sp{flex:1}
+.toolbar button{border:1px solid #cdd3de;background:#fff;border-radius:6px;padding:5px 11px;cursor:pointer;font-weight:700}
+.toolbar button:hover{background:var(--soft)}
+.toolbar input[type=number]{width:70px;padding:5px 7px}
+.toolbar .small{font-size:12px;color:var(--muted)}
+.stage{flex:1;min-height:0;overflow:auto;background:#aab1bf;border:1px solid var(--line);border-top:0;border-radius:0 0 10px 10px;padding:26px;display:flex;align-items:flex-start;justify-content:center}
+.sheet{background:#fff;box-shadow:0 6px 24px rgba(0,0,0,.28);flex:none;line-height:0}
+.sheet svg{display:block}
+.progress{height:8px;border-radius:6px;background:#e4e8f1;overflow:hidden;margin-top:10px;display:none}
+.progress div{height:100%;width:0;background:var(--accent);transition:width .1s}
+.msg{font-size:12.5px;margin-top:8px}
+.msg.err{color:var(--danger)} .msg.ok{color:var(--ok)}
+@media (max-width:900px){.app{grid-template-columns:1fr;height:auto}.stage{min-height:420px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Bulk Barcode Generator</h1>
+  <span class="tag">Code 128 · Vector PDF · CMYK K100</span>
+  <span class="sp"></span>
+</header>
+
+<div class="app">
+  <!-- LEFT -->
+  <div class="side">
+    <div class="card">
+      <h2>Input</h2>
+      <div class="tabs">
+        <button id="tabSeq" class="on">Sequence</button>
+        <button id="tabList">Manual list</button>
+      </div>
+
+      <div id="paneSeq">
+        <div class="grid2">
+          <div><label>Prefix</label><input type="text" id="prefix" value="OD3M12Y"></div>
+          <div><label>Suffix</label><input type="text" id="suffix" value=""></div>
+          <div><label>Start value</label><input type="text" id="start" value="61309" inputmode="numeric"></div>
+          <div><label>End value</label><input type="text" id="end" value="61320" inputmode="numeric"></div>
+          <div><label>Increment</label><input type="number" id="inc" value="1" min="1"></div>
+          <div><label>Zero-pad digits (0 = auto)</label><input type="number" id="pad" value="0" min="0" max="30"></div>
+        </div>
+        <div class="hint">Example: prefix <b>OD3M12Y</b> + number <b>61309</b> → <b>OD3M12Y61309</b></div>
+      </div>
+
+      <div id="paneList" style="display:none">
+        <label>One code per line</label>
+        <textarea id="list" placeholder="OD3M12Y61309&#10;OD3M12Y61310&#10;OD3M12Y61311"></textarea>
+        <div class="hint">Every line becomes one barcode. Empty lines are ignored.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Summary</h2>
+      <div class="stats">
+        <div class="stat"><b id="sTotal">0</b><span>Barcodes</span></div>
+        <div class="stat"><b id="sPages">0</b><span>Pages</span></div>
+        <div class="stat"><b id="sPer">6</b><span>Per page</span></div>
+      </div>
+      <div class="msg" id="warn"></div>
+    </div>
+
+    <div class="card">
+      <h2>Export</h2>
+      <div class="row">
+        <button class="btn" id="btnPdf">Export PDF (all pages)</button>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <button class="btn sec" id="btnSvg">Download this page as SVG</button>
+      </div>
+      <div class="progress" id="prog"><div id="progBar"></div></div>
+      <div class="msg" id="exportMsg"></div>
+      <div class="hint">PDF: true vector bars + live text, black only (CMYK 0/0/0/100), one large page per 6 barcodes.</div>
+    </div>
+
+    <div class="card">
+      <details class="adv">
+        <summary>Advanced settings (position &amp; layout)</summary>
+
+        <div class="sub">Page</div>
+        <label class="chk"><input type="checkbox" data-k="dup"> Duplicate row: repeat each row-1 code in every row below (same columns)</label>
+        <div class="grid3">
+          <div><label>Width (pt)</label><input type="number" step="any" data-k="pageW"></div>
+          <div><label>Height (pt)</label><input type="number" step="any" data-k="pageH"></div>
+          <div><label>Fill order</label>
+            <select data-k="order"><option value="row">Row by row</option><option value="col">Column by column</option></select></div>
+          <div><label>Columns</label><input type="number" min="1" max="12" data-k="cols"></div>
+          <div><label>Rows</label><input type="number" min="1" max="12" data-k="rows"></div>
+          <div></div>
+        </div>
+
+        <div class="sub">Grid position (pt)</div>
+        <div class="grid2">
+          <div><label>First barcode X</label><input type="number" step="any" data-k="x0"></div>
+          <div><label>First barcode Y (top)</label><input type="number" step="any" data-k="y0"></div>
+          <div><label>Column spacing</label><input type="number" step="any" data-k="pitchX"></div>
+          <div><label>Row spacing</label><input type="number" step="any" data-k="pitchY"></div>
+          <div><label>Nudge all X</label><input type="number" step="0.1" data-k="offX"></div>
+          <div><label>Nudge all Y</label><input type="number" step="0.1" data-k="offY"></div>
+        </div>
+
+        <div class="sub">Barcode</div>
+        <div class="grid2">
+          <div><label>Bar height</label><input type="number" step="any" data-k="barH"></div>
+          <div><label>Module (thin bar) width</label><input type="number" step="0.001" data-k="module"></div>
+        </div>
+        <label class="chk"><input type="checkbox" data-k="fit"> Fit every barcode to fixed width</label>
+        <div class="grid2">
+          <div><label>Fixed width (pt)</label><input type="number" step="any" data-k="fitW"></div>
+        </div>
+
+        <div class="sub">Label "S/N :"</div>
+        <label class="chk"><input type="checkbox" data-k="showLabel"> Show label</label>
+        <label class="chk"><input type="checkbox" data-k="labelRef"> Use exact positions from reference file (per cell)</label>
+        <div class="grid2">
+          <div><label>Nudge label X</label><input type="number" step="0.05" data-k="labelNx"></div>
+          <div><label>Nudge label Y</label><input type="number" step="0.05" data-k="labelNy"></div>
+        </div>
+        <div class="hint">When the reference option is off, the X/Y offsets below are used instead.</div>
+        <div class="grid2" style="margin-top:8px">
+          <div><label>Label text</label><input type="text" data-k="labelText"></div>
+          <div><label>Font size</label><input type="number" step="any" data-k="labelSize"></div>
+          <div><label>X offset (from bar)</label><input type="number" step="0.05" data-k="labelDx"></div>
+          <div><label>Y offset (from bar top)</label><input type="number" step="0.05" data-k="labelDy"></div>
+          <div><label>Horizontal scale</label><input type="number" step="0.01" data-k="labelSx"></div>
+        </div>
+
+        <div class="sub">Code text</div>
+        <label class="chk"><input type="checkbox" data-k="showText"> Show code text</label>
+        <div class="grid2">
+          <div><label>Font size</label><input type="number" step="any" data-k="txtSize"></div>
+          <div><label>Horizontal scale</label><input type="number" step="0.01" data-k="txtSx"></div>
+          <div><label>X offset (from bar)</label><input type="number" step="0.05" data-k="txtDx"></div>
+          <div><label>Y offset (from bar top)</label><input type="number" step="0.05" data-k="txtDy"></div>
+        </div>
+
+        <div class="sub">Preview</div>
+        <label class="chk"><input type="checkbox" id="guides"> Show cell guides (preview only)</label>
+
+        <div class="row" style="margin-top:12px">
+          <button class="btn sec" id="btnReset">Reset to original layout</button>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <!-- RIGHT -->
+  <div class="main">
+    <div class="toolbar">
+      <button id="pPrev">‹</button>
+      <span class="small">Page</span>
+      <input type="number" id="pNum" value="1" min="1">
+      <span class="small">of <b id="pTotal">1</b></span>
+      <button id="pNext">›</button>
+      <span class="sp"></span>
+      <span class="small">Zoom</span>
+      <button id="zOut">−</button>
+      <span class="small" id="zVal">100%</span>
+      <button id="zIn">+</button>
+      <button id="zFit">Fit</button>
+    </div>
+    <div class="stage" id="stage"><div class="sheet" id="sheet"></div></div>
+  </div>
+</div>
+
+<script>
+//#CORE-START
+/* ---------- Code 128 ---------- */
+const PAT = ("212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 211232 2331112").split(" ");
+
+function code128Symbols(s){
+  const out=[]; let mode=null, i=0; const n=s.length;
+  const isD=c=>c>="0"&&c<="9";
+  while(i<n){
+    let run=0; while(i+run<n&&isD(s[i+run])) run++;
+    const thr=(i===0||i+run===n)?4:6;
+    const wantC = mode==="C" ? run>=2 : run>=thr;
+    if(mode===null){
+      if(wantC && run%2===0){ out.push(105); mode="C"; }
+      else { out.push(104); mode="B"; }
+      continue;
+    }
+    if(wantC && mode!=="C"){
+      if(run%2===1){ out.push(s.charCodeAt(i)-32); i++; continue; }
+      out.push(99); mode="C"; continue;
+    }
+    if(mode==="C"){
+      if(run>=2){ out.push(parseInt(s.substr(i,2),10)); i+=2; continue; }
+      out.push(100); mode="B"; continue;
+    }
+    out.push(s.charCodeAt(i)-32); i++;
+  }
+  if(!out.length) out.push(104);
+  let sum=out[0];
+  for(let k=1;k<out.length;k++) sum+=out[k]*k;
+  out.push(sum%103); out.push(106);
+  return out;
+}
+/* returns {bars:[[startModule,widthModules],...], total} */
+function code128Bars(s){
+  const syms=code128Symbols(s); const bars=[]; let pos=0;
+  for(const v of syms){
+    const p=PAT[v];
+    for(let k=0;k<p.length;k++){
+      const w=+p[k];
+      if(k%2===0) bars.push([pos,w]);
+      pos+=w;
+    }
+  }
+  return {bars,total:pos};
+}
+
+/* ---------- Layout ---------- */
+const DEFAULTS={
+  pageW:720,pageH:432,cols:3,rows:2,order:"row",
+  x0:133.55,y0:113.46,pitchX:223.2,pitchY:194.61,offX:0,offY:0,
+  barH:10.13,module:0.5455,fit:false,fitW:85.12,
+  dup:true,labelRef:true,labelNx:0,labelNy:0,
+  showLabel:true,labelText:"S/N :",labelSize:4.443,labelSx:1.1511,labelDx:-0.125,labelDy:17.54,
+  showText:true,txtSize:4.85,txtSx:1.1933,txtDx:12.84,txtDy:17.37
+};
+const r2=v=>Math.round(v*100)/100;
+function cleanText(t){ return String(t).replace(/[^\x20-\x7E]/g,"?"); }
+
+/* ops for one page: {rects:[[x,y,w,h]], texts:[{x,y,size,sx,bold,str}]} */
+/* "S/N :" offsets measured from the reference file, relative to each barcode's top-left [row][col] */
+const LABEL_REF=[
+  [[-0.1252,17.5439],[0.2046,17.5439],[0.5344,17.5439]],
+  [[-1.2707,16.8177],[-0.9409,16.8177],[-0.6111,16.8177]]
+];
+/* codes per page: with duplicate rows on, one row of unique codes is repeated in every row */
+function perPageOf(cfg){ return cfg.dup?cfg.cols:cfg.cols*cfg.rows; }
+function pageOps(items,page,cfg){
+  const per=perPageOf(cfg), ops={rects:[],texts:[],cells:[]};
+  for(let s=0;s<cfg.cols*cfg.rows;s++){
+    const col=cfg.order==="col"?Math.floor(s/cfg.rows):s%cfg.cols;
+    const row=cfg.order==="col"?s%cfg.rows:Math.floor(s/cfg.cols);
+    const x=cfg.x0+col*cfg.pitchX+cfg.offX, y=cfg.y0+row*cfg.pitchY+cfg.offY;
+    ops.cells.push([x,y]);
+    const idx=cfg.dup?page*per+col:page*per+s; if(idx>=items.length) continue;
+    const str=cleanText(items[idx]);
+    const {bars,total}=code128Bars(str);
+    const mod=cfg.fit?cfg.fitW/total:cfg.module;
+    for(const [p,w] of bars) ops.rects.push([r2(x+p*mod),r2(y),r2(w*mod),r2(cfg.barH)]);
+    if(cfg.showLabel&&cfg.labelText){
+      let ldx=cfg.labelDx, ldy=cfg.labelDy;
+      if(cfg.labelRef){ const t=LABEL_REF[Math.min(row,1)][Math.min(col,2)]; ldx=t[0]; ldy=t[1]; }
+      ops.texts.push({x:r2(x+ldx+cfg.labelNx),y:r2(y+ldy+cfg.labelNy),size:cfg.labelSize,sx:cfg.labelSx,bold:true,str:cleanText(cfg.labelText)});
+    }
+    if(cfg.showText) ops.texts.push({x:r2(x+cfg.txtDx),y:r2(y+cfg.txtDy),size:cfg.txtSize,sx:cfg.txtSx,bold:false,str});
+  }
+  return ops;
+}
+/* ---------- Items ---------- */
+function buildItems(mode,f){
+  if(mode==="list"){
+    return f.list.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  }
+  let a,b,inc;
+  try{ a=BigInt(f.start.trim()); b=BigInt(f.end.trim()); inc=BigInt(Math.max(1,parseInt(f.inc,10)||1)); }
+  catch(e){ return null; }
+  if(b<a) return [];
+  const count=(b-a)/inc+1n;
+  if(count>100000n) return {tooMany:Number(count)};
+  const width=Math.max(parseInt(f.pad,10)||0, f.start.trim().length>1&&f.start.trim()[0]==="0"?f.start.trim().length:0);
+  const out=[];
+  for(let v=a;v<=b;v+=inc){ out.push(f.prefix+String(v).padStart(width,"0")+f.suffix); }
+  return out;
+}
+//#CORE-END
+
+/* ---------- SVG ---------- */
+const esc=s=>s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+function pageSvg(ops,cfg,guides){
+  let g="";
+  if(guides){
+    g+=`<g fill="none" stroke="#3d7bff" stroke-width="0.4" stroke-dasharray="2 2">`;
+    for(const [x,y] of ops.cells){
+      const w=cfg.fit?cfg.fitW:90;
+      g+=`<rect x="${r2(x-3)}" y="${r2(y-3)}" width="${r2(w+6)}" height="${r2(cfg.barH+cfg.txtDy-cfg.barH+6)}"/>`;
+    }
+    g+=`</g>`;
+  }
+  let s=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${cfg.pageW} ${cfg.pageH}" width="${cfg.pageW}" height="${cfg.pageH}">`;
+  s+=`<rect width="100%" height="100%" fill="#fff"/>${g}<g fill="#000">`;
+  for(const [x,y,w,h] of ops.rects) s+=`<rect x="${x}" y="${y}" width="${w}" height="${h}"/>`;
+  s+=`</g>`;
+  for(const t of ops.texts)
+    s+=`<text transform="matrix(${t.sx} 0 0 1 ${t.x} ${t.y})" font-family="Arial,Helvetica,sans-serif" font-size="${t.size}"${t.bold?' font-weight="bold"':''} fill="#000">${esc(t.str)}</text>`;
+  return s+`</svg>`;
+}
+function exportSvg(ops,cfg){
+  return `<?xml version="1.0" encoding="utf-8"?>\n`+pageSvg(ops,cfg,false).replace('<rect width="100%" height="100%" fill="#fff"/>','');
+}
+
+/* ---------- PDF (vector, CMYK black only) ---------- */
+const nf=v=>(Math.round(v*100)/100).toString();
+const pdfEsc=s=>s.replace(/\\/g,"\\\\").replace(/\(/g,"\\(").replace(/\)/g,"\\)");
+function pageContent(ops,cfg){
+  const H=cfg.pageH; let c="0 0 0 1 k\n0 0 0 1 K\n";
+  let n=0;
+  for(const [x,y,w,h] of ops.rects){
+    c+=`${nf(x)} ${nf(H-y-h)} ${nf(w)} ${nf(h)} re\n`;
+    if(++n%200===0) c+="f\n";
+  }
+  if(ops.rects.length) c+="f\n";
+  for(const t of ops.texts){
+    c+=`BT /${t.bold?"F2":"F1"} ${t.size} Tf ${nf(t.sx*100)} Tz ${nf(t.x)} ${nf(H-t.y)} Td (${pdfEsc(t.str)}) Tj ET\n`;
+  }
+  return c;
+}
+async function deflate(str){
+  const bytes=new TextEncoder().encode(str);
+  if(typeof CompressionStream==="undefined") return null;
+  const cs=new CompressionStream("deflate");
+  const w=cs.writable.getWriter(); w.write(bytes); w.close();
+  return new Uint8Array(await new Response(cs.readable).arrayBuffer());
+}
+async function buildPdf(items,cfg,onProgress){
+  const per=perPageOf(cfg), pages=Math.max(1,Math.ceil(items.length/per));
+  const parts=[]; let pos=0; const offs=[];
+  const add=x=>{ parts.push(x); pos+=(typeof x==="string")?x.length:x.length; };
+  add("%PDF-1.4\n");
+  const kids=[]; for(let i=0;i<pages;i++) kids.push(`${5+2*i} 0 R`);
+  offs[1]=pos; add("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+  offs[2]=pos; add(`2 0 obj\n<< /Type /Pages /Count ${pages} /Kids [${kids.join(" ")}] /MediaBox [0 0 ${nf(cfg.pageW)} ${nf(cfg.pageH)}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> >>\nendobj\n`);
+  offs[3]=pos; add("3 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj\n");
+  offs[4]=pos; add("4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>\nendobj\n");
+  for(let p=0;p<pages;p++){
+    const ops=pageOps(items,p,cfg);
+    const raw=pageContent(ops,cfg);
+    const z=await deflate(raw);
+    const pid=5+2*p, cid=6+2*p;
+    offs[pid]=pos; add(`${pid} 0 obj\n<< /Type /Page /Parent 2 0 R /Contents ${cid} 0 R >>\nendobj\n`);
+    offs[cid]=pos;
+    if(z){ add(`${cid} 0 obj\n<< /Length ${z.length} /Filter /FlateDecode >>\nstream\n`); add(z); add("\nendstream\nendobj\n"); }
+    else { add(`${cid} 0 obj\n<< /Length ${raw.length} >>\nstream\n`); add(raw); add("endstream\nendobj\n"); }
+    if(p%25===0){ onProgress((p+1)/pages); await new Promise(r=>setTimeout(r)); }
+  }
+  const total=5+2*pages;
+  const xref=pos;
+  let x=`xref\n0 ${total}\n0000000000 65535 f \n`;
+  for(let i=1;i<total;i++) x+=String(offs[i]).padStart(10,"0")+" 00000 n \n";
+  add(x);
+  add(`trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  onProgress(1);
+  return new Blob(parts,{type:"application/pdf"});
+}
+
+/* ---------- UI ---------- */
+const $=id=>document.getElementById(id);
+let cfg=Object.assign({},DEFAULTS), mode="seq", items=[], page=0, zoom=1, fitMode=true;
+
+function bindCfg(){
+  document.querySelectorAll("[data-k]").forEach(el=>{
+    const k=el.dataset.k;
+    const set=()=>{ if(el.type==="checkbox") el.checked=!!cfg[k]; else el.value=cfg[k]; };
+    set();
+    el.addEventListener("input",()=>{
+      if(el.type==="checkbox") cfg[k]=el.checked;
+      else if(el.type==="number"){ const v=parseFloat(el.value); if(!isNaN(v)) cfg[k]=v; }
+      else cfg[k]=el.value;
+      if(k==="cols"||k==="rows"){ cfg.cols=Math.max(1,Math.min(12,Math.round(cfg.cols))); cfg.rows=Math.max(1,Math.min(12,Math.round(cfg.rows))); }
+      refresh();
+    });
+  });
+}
+function syncCfgInputs(){
+  document.querySelectorAll("[data-k]").forEach(el=>{
+    const k=el.dataset.k; if(el.type==="checkbox") el.checked=!!cfg[k]; else el.value=cfg[k];
+  });
+}
+function formValues(){
+  return {prefix:$("prefix").value,suffix:$("suffix").value,start:$("start").value,end:$("end").value,inc:$("inc").value,pad:$("pad").value,list:$("list").value};
+}
+function perPage(){ return perPageOf(cfg); }
+function pageCount(){ return Math.max(1,Math.ceil(items.length/perPage())); }
+
+function refresh(){
+  const res=buildItems(mode,formValues());
+  const warn=$("warn"); warn.className="msg"; warn.textContent="";
+  if(res===null){ items=[]; warn.className="msg err"; warn.textContent="Start / End must be whole numbers."; }
+  else if(res.tooMany){ items=[]; warn.className="msg err"; warn.textContent=`Too many barcodes (${res.tooMany.toLocaleString()}). Limit is 100,000 per export.`; }
+  else {
+    items=res;
+    const bad=items.filter(s=>/[^\x20-\x7E]/.test(s)).length;
+    if(bad){ warn.className="msg err"; warn.textContent=`${bad} code(s) contain non-ASCII characters; they are replaced with "?".`; }
+    else if(items.length>30000){ warn.textContent="Large job – PDF export may take a little while."; }
+  }
+  $("sTotal").textContent=items.length.toLocaleString();
+  $("sPages").textContent=(items.length?pageCount():0).toLocaleString();
+  $("sPer").textContent=cfg.dup?`${perPage()} ×${cfg.rows}`:perPage();
+  const pc=pageCount(); if(page>=pc) page=pc-1; if(page<0) page=0;
+  $("pTotal").textContent=pc; $("pNum").max=pc; $("pNum").value=page+1;
+  $("btnPdf").disabled=!items.length; $("btnSvg").disabled=!items.length;
+  renderPage();
+}
+function renderPage(){
+  const ops=pageOps(items,page,cfg);
+  $("sheet").innerHTML=pageSvg(ops,cfg,$("guides").checked);
+  applyZoom();
+}
+function applyZoom(){
+  const svg=$("sheet").firstElementChild; if(!svg) return;
+  if(fitMode){
+    const st=$("stage"), aw=st.clientWidth-52, ah=st.clientHeight-52;
+    zoom=Math.max(0.1,Math.min(aw/cfg.pageW,ah/cfg.pageH,4));
+  }
+  svg.setAttribute("width",cfg.pageW*zoom); svg.setAttribute("height",cfg.pageH*zoom);
+  $("zVal").textContent=Math.round(zoom*100)+"%";
+}
+function goPage(p){ page=Math.max(0,Math.min(pageCount()-1,p)); $("pNum").value=page+1; renderPage(); }
+
+function setMode(m){
+  mode=m;
+  $("tabSeq").classList.toggle("on",m==="seq"); $("tabList").classList.toggle("on",m==="list");
+  $("paneSeq").style.display=m==="seq"?"":"none"; $("paneList").style.display=m==="list"?"":"none";
+  page=0; refresh();
+}
+function download(blob,name){
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+
+document.addEventListener("DOMContentLoaded",()=>{
+  bindCfg();
+  ["prefix","suffix","start","end","inc","pad","list"].forEach(id=>$(id).addEventListener("input",()=>{page=0;refresh();}));
+  $("tabSeq").onclick=()=>setMode("seq"); $("tabList").onclick=()=>setMode("list");
+  $("pPrev").onclick=()=>goPage(page-1); $("pNext").onclick=()=>goPage(page+1);
+  $("pNum").addEventListener("change",()=>goPage((parseInt($("pNum").value,10)||1)-1));
+  $("zIn").onclick=()=>{fitMode=false;zoom*=1.2;applyZoom();};
+  $("zOut").onclick=()=>{fitMode=false;zoom/=1.2;applyZoom();};
+  $("zFit").onclick=()=>{fitMode=true;applyZoom();};
+  window.addEventListener("resize",()=>{ if(fitMode) applyZoom(); });
+  $("guides").addEventListener("change",renderPage);
+  $("btnReset").onclick=()=>{ cfg=Object.assign({},DEFAULTS); syncCfgInputs(); refresh(); };
+  $("btnSvg").onclick=()=>{
+    const ops=pageOps(items,page,cfg);
+    download(new Blob([exportSvg(ops,cfg)],{type:"image/svg+xml"}),`barcodes-page-${page+1}.svg`);
+  };
+  $("btnPdf").onclick=async()=>{
+    if(!items.length) return;
+    const b=$("btnPdf"), pr=$("prog"), bar=$("progBar"), m=$("exportMsg");
+    b.disabled=true; pr.style.display="block"; bar.style.width="0"; m.className="msg"; m.textContent="Building PDF…";
+    try{
+      const blob=await buildPdf(items,cfg,f=>{bar.style.width=Math.round(f*100)+"%";});
+      download(blob,`barcodes-${items.length}-codes.pdf`);
+      m.className="msg ok"; m.textContent=`Done: ${pageCount()} page(s), ${(blob.size/1024/1024).toFixed(2)} MB.`;
+    }catch(e){ m.className="msg err"; m.textContent="Export failed: "+e.message; }
+    b.disabled=false; setTimeout(()=>{pr.style.display="none";},1200);
+  };
+  refresh();
+});
+</script>
+</body>
+</html>
